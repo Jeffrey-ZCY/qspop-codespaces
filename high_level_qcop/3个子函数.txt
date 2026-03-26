@@ -1,0 +1,113 @@
+
+def eliminate_border_control_x(tdd):
+    
+    if to_test:
+        print('border')
+        
+    if tdd.node.key==-1:
+        return Circuit(0,[])
+
+    n = tdd.node.key+1
+    cir = Circuit(n,[])
+
+    u = tdd.node
+    the_map = u.out_maps[1]
+    
+    while the_map.level>-1:
+        q1 = u.key
+        q = the_map.level
+        if the_map.x==1:
+            # cir.cx(q1,q)
+            cir.data.append(Gate('x',{q1:1},q))
+        # if the_map.rotate>0:
+        #     cir.cp(np.pi/4*(8-the_map.rotate),q1,q)
+        the_map=the_map.father
+
+    bran_tdd = get_branch_dd(u,0)
+    cir_end_t0 = eliminate_border_control_x(bran_tdd)
+
+    if tdd.node.successor[0]!=tdd.node.successor[1]:
+        bran_tdd = get_branch_dd(u,1)
+        cir_end_t1 = eliminate_border_control_x(bran_tdd)
+        cir_end_t0 = get_controlled_circuit2(cir_end_t0,{u.key:0},1)
+        cir_end_t1 = get_controlled_circuit2(cir_end_t1,{u.key:1},1)
+        cir.data+=cir_end_t0.data
+        cir.data+=cir_end_t1.data
+    else:
+        cir.data+=cir_end_t0.data
+    return cir
+
+def eliminate_border_control_p(tdd):
+    
+    if to_test:
+        print('border')
+        
+    if tdd.node.key==-1:
+        return Circuit(0,[])
+
+    n = tdd.node.key+1
+    cir = Circuit(n,[])
+
+    u = tdd.node
+    the_map = u.out_maps[1]
+    
+    while the_map.level>-1:
+        q1 = u.key
+        q = the_map.level
+        if the_map.rotate>0:
+            # cir.cp(np.pi/4*(8-the_map.rotate),q1,q)
+            cir.data.append(Gate('p',{q1:1},q,np.pi/4*(8-the_map.rotate)))
+        the_map=the_map.father
+
+    bran_tdd = get_branch_dd(u,0)
+    cir_end_t0 = eliminate_border_control_p(bran_tdd)
+
+    if tdd.node.successor[0]!=tdd.node.successor[1]:
+        bran_tdd = get_branch_dd(u,1)
+        cir_end_t1 = eliminate_border_control_p(bran_tdd)
+        cir_end_t0 = get_controlled_circuit2(cir_end_t0,{u.key:0},1)
+        cir_end_t1 = get_controlled_circuit2(cir_end_t1,{u.key:1},1)
+        cir.data+=cir_end_t0.data
+        cir.data+=cir_end_t1.data
+    else:
+        cir.data+=cir_end_t0.data
+    return cir
+
+def eliminate_weight(tdd):
+    
+    if to_test:
+        print('weight')
+        
+    if tdd.node.key==-1:
+        return Circuit(0,[]),1
+
+    n = tdd.node.key+1
+    cir = Circuit(n,[])
+    u = tdd.node
+    bran_tdd = get_branch_dd(u,0)
+    cir_end_t0, hold_prob0 = eliminate_weight(bran_tdd)
+    if tdd.node.successor[0]!=tdd.node.successor[1]:
+        bran_tdd = get_branch_dd(u,1)
+        cir_end_t1, hold_prob1 = eliminate_weight(bran_tdd)
+        cir_end_t0 = get_controlled_circuit2(cir_end_t0,{u.key:0},1)
+        cir_end_t1 = get_controlled_circuit2(cir_end_t1,{u.key:1},1)
+        cir.data+=cir_end_t0.data
+        cir.data+=cir_end_t1.data
+    else:
+        cir.data+=cir_end_t0.data
+        hold_prob1 = hold_prob0
+
+    w0 = u.out_weight[0]*hold_prob0
+    w1 = u.out_weight[1]*hold_prob1
+    a=w1/w0
+    if a!=0:
+        if a==1:
+            # cir.h(u.key)
+            M = 1/np.sqrt(1+abs(a)**2)*np.array([[1,1],[1,-1]])
+        else:
+            M = 1/np.sqrt(1+abs(a)**2)*np.array([[1,np.conj(a)],[-a,1]])
+        # u3 = UnitaryGate(M)
+        # cir.append(u3,[u.key])
+        cir.data.append(Gate('u',{},u.key,M))
+    hold_prob = w0*np.sqrt(1+abs(a)**2)
+    return cir, hold_prob
